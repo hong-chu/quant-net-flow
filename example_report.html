@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fund Flow Analysis — Bottom-Up Anomaly Report</title>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <style>
+        :root {
+            --bg: #111;
+            --surface: #1a1a2e;
+            --text: #e0e0e0;
+            --text-dim: #888;
+            --green: #22c55e;
+            --red: #ef4444;
+            --accent: #6366f1;
+            --border: #333;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'SF Mono', 'Fira Code', 'JetBrains Mono', monospace;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+            color: #fff;
+        }
+        h2 {
+            font-size: 1.1rem;
+            font-weight: 500;
+            margin: 2rem 0 1rem;
+            color: var(--accent);
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 0.5rem;
+        }
+        .subtitle {
+            color: var(--text-dim);
+            font-size: 0.85rem;
+            margin-bottom: 2rem;
+        }
+        .disclaimer {
+            color: var(--text-dim);
+            font-size: 0.75rem;
+            font-style: italic;
+            margin-bottom: 2rem;
+            padding: 0.75rem;
+            border-left: 2px solid var(--border);
+        }
+
+        /* Stats banner */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        .stat-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 1rem;
+            text-align: center;
+        }
+        .stat-card .value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #fff;
+        }
+        .stat-card .label {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .stat-card.green .value { color: var(--green); }
+        .stat-card.red .value { color: var(--red); }
+
+        /* Charts */
+        .chart-container {
+            margin: 1.5rem 0;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        /* Tables */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+            margin: 1rem 0;
+        }
+        .data-table th {
+            background: var(--surface);
+            color: var(--accent);
+            padding: 0.6rem;
+            text-align: left;
+            font-weight: 500;
+            text-transform: uppercase;
+            font-size: 0.7rem;
+            letter-spacing: 0.05em;
+            border-bottom: 2px solid var(--border);
+        }
+        .data-table td {
+            padding: 0.5rem 0.6rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .data-table tr:hover { background: rgba(99, 102, 241, 0.05); }
+        .data-table tr.inflow td:first-child { border-left: 3px solid var(--green); }
+        .data-table tr.outflow td:first-child { border-left: 3px solid var(--red); }
+
+        /* Theme cards */
+        .theme-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1rem;
+            margin: 1rem 0;
+        }
+        .theme-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 1rem;
+        }
+        .theme-card.inflow { border-left: 3px solid var(--green); }
+        .theme-card.outflow { border-left: 3px solid var(--red); }
+        .theme-card h3 {
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: #fff;
+        }
+        .theme-card .catalyst {
+            font-size: 0.8rem;
+            color: var(--text);
+            margin-bottom: 0.5rem;
+        }
+        .theme-card .stocks {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+        }
+
+        /* Config summary */
+        .config {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            margin-top: 3rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--border);
+        }
+        .config span { margin-right: 1.5rem; }
+
+        .charts-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+        @media (max-width: 800px) {
+            .charts-row { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <h1>Fund Flow Analysis</h1>
+    <p class="subtitle">Bottom-Up Anomaly Detection &mdash; 2026-05-22 05:08</p>
+    <p class="disclaimer">
+        Volume-weighted flow proxy based on Typical Price direction, not institutional order data.
+        Z-scores measure deviation from a stock's own recent history.
+        LLM themes are hypotheses, not predictions.
+    </p>
+
+    <div class="stats">
+        <div class="stat-card">
+            <div class="value">50</div>
+            <div class="label">Stocks Scanned</div>
+        </div>
+        <div class="stat-card">
+            <div class="value">5</div>
+            <div class="label">Anomalies</div>
+        </div>
+        <div class="stat-card green">
+            <div class="value">1</div>
+            <div class="label">Inflow Surges</div>
+        </div>
+        <div class="stat-card red">
+            <div class="value">4</div>
+            <div class="label">Outflow Surges</div>
+        </div>
+        <div class="stat-card">
+            <div class="value">2</div>
+            <div class="label">Themes Found</div>
+        </div>
+    </div>
+
+    <h2>Anomaly Map</h2>
+    <div class="chart-container" id="scatter-chart"></div>
+
+    <div class="charts-row">
+        <div>
+            <h2>Sector Flow</h2>
+            <div class="chart-container" id="sector-chart"></div>
+        </div>
+        <div>
+            <h2>Theme Map</h2>
+            <div class="chart-container" id="sunburst-chart"></div>
+        </div>
+    </div>
+
+    <h2>Flagged Anomalies</h2>
+    
+    <table class="data-table">
+        <thead><tr><th>symbol</th><th>name</th><th>sector</th><th>industry</th><th>zscore</th><th>direction</th><th>net_flow_pct</th></tr></thead>
+        <tbody><tr class="outflow"><td>SYM02</td><td>Company SYM02</td><td>Sector2</td><td>Industry2</td><td>-2.98</td><td>outflow_surge</td><td>-0.2644</td></tr>
+<tr class="outflow"><td>SYM39</td><td>Company SYM39</td><td>Sector4</td><td>Industry9</td><td>-2.61</td><td>outflow_surge</td><td>-0.3393</td></tr>
+<tr class="outflow"><td>SYM18</td><td>Company SYM18</td><td>Sector3</td><td>Industry8</td><td>-2.04</td><td>outflow_surge</td><td>-0.1345</td></tr>
+<tr class="inflow"><td>SYM14</td><td>Company SYM14</td><td>Sector4</td><td>Industry4</td><td>2.02</td><td>inflow_surge</td><td>0.2838</td></tr>
+<tr class="outflow"><td>SYM12</td><td>Company SYM12</td><td>Sector2</td><td>Industry2</td><td>-2.01</td><td>outflow_surge</td><td>-0.2869</td></tr>
+</tbody>
+    </table>
+
+    <h2>LLM-Identified Themes</h2>
+    <div class="theme-grid">
+        
+        <div class="theme-card inflow">
+            <h3>&#x2B06; AI Chip Demand Surge</h3>
+            <p class="catalyst">Datacenter buildout driving chip orders</p>
+            <p class="stocks">SYM14</p>
+        </div>
+        <div class="theme-card outflow">
+            <h3>&#x2B07; Consumer Pullback</h3>
+            <p class="catalyst">Weak retail sales hitting discretionary</p>
+            <p class="stocks">SYM02, SYM39, SYM18</p>
+        </div>
+    </div>
+
+    <div class="config">
+        <span>Provider: synthetic</span>
+        <span>Lookback: 60d</span>
+        <span>Flow window: 20d</span>
+        <span>Z threshold: 2.0</span>
+        <span>LLM: mock</span>
+    </div>
+
+    <script>
+        var scatterSpec = {"data": [{"x": [0.2838, 0.4752, 0.5702, 0.7673, 0.0318, 0.5507, -0.094, 0.0671, 0.2988, 0.7329, 0.1579, -0.1349, 0.1908, 0.232, 0.3948, 0.2756, 0.647, 0.4578, -0.0227], "y": [2.02, 1.83, 1.78, 1.77, 1.73, 1.7, 1.62, 1.58, 1.49, 1.1, 1.08, 1.04, 0.93, 0.83, 0.75, 0.66, 0.6, 0.15, 0.07], "text": ["SYM14", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""], "mode": "markers+text", "textposition": "top center", "textfont": {"size": 9}, "marker": {"color": "#22c55e", "size": 10, "opacity": 0.7}, "name": "Inflow", "hovertemplate": "%{text}<extra></extra>"}, {"x": [-0.2644, -0.3393, -0.1345, -0.2869, -0.7603, -0.1003, -0.6881, -0.4009, -0.258, -0.2865, -0.2586, -0.0626, 0.4478, 0.1312, -0.2835, 0.066, -0.1586, -0.0765, -0.2442, -0.4122, 0.1045, -0.127, -0.0431, 0.2056, -0.134, -0.1408, 0.1053, -0.1617, 0.0589, 0.3052, -0.001], "y": [-2.98, -2.61, -2.04, -2.01, -1.97, -1.96, -1.92, -1.52, -1.48, -1.42, -1.37, -1.31, -1.27, -1.26, -1.2, -1.14, -1.09, -1.03, -1.01, -0.96, -0.94, -0.82, -0.64, -0.49, -0.42, -0.37, -0.34, -0.25, -0.23, -0.06, -0.02], "text": ["SYM02", "SYM39", "SYM18", "SYM12", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""], "mode": "markers+text", "textposition": "top center", "textfont": {"size": 9}, "marker": {"color": "#ef4444", "size": 10, "opacity": 0.7}, "name": "Outflow", "hovertemplate": "%{text}<extra></extra>"}], "layout": {"title": {"text": "Fund Flow Anomaly Map", "font": {"size": 18}}, "xaxis": {"title": "Net Flow % (normalized)", "zeroline": true}, "yaxis": {"title": "Z-Score", "zeroline": true}, "shapes": [{"type": "line", "y0": 2, "y1": 2, "x0": 0, "x1": 1, "xref": "paper", "line": {"dash": "dash", "color": "#666", "width": 1}}, {"type": "line", "y0": -2, "y1": -2, "x0": 0, "x1": 1, "xref": "paper", "line": {"dash": "dash", "color": "#666", "width": 1}}], "template": "plotly_dark", "paper_bgcolor": "#111", "plot_bgcolor": "#1a1a2e", "height": 500, "margin": {"t": 50, "b": 50, "l": 60, "r": 30}}};
+        Plotly.newPlot('scatter-chart', scatterSpec.data, scatterSpec.layout, {responsive: true});
+
+        var sectorSpec = {"data": [{"x": [-2825173324661.2373, 311235142931.3474, 480540146286.047, 1092333030919.3815, 1968424828211.8245], "y": ["Sector3", "Sector1", "Sector2", "Sector0", "Sector4"], "type": "bar", "orientation": "h", "marker": {"color": ["#ef4444", "#22c55e", "#22c55e", "#22c55e", "#22c55e"]}, "hovertemplate": "%{y}: $%{x:,.0f}<extra></extra>"}], "layout": {"title": {"text": "Net Fund Flow by Sector", "font": {"size": 18}}, "xaxis": {"title": "Net Flow ($)"}, "template": "plotly_dark", "paper_bgcolor": "#111", "plot_bgcolor": "#1a1a2e", "height": 450, "margin": {"t": 50, "b": 50, "l": 150, "r": 30}}};
+        Plotly.newPlot('sector-chart', sectorSpec.data, sectorSpec.layout, {responsive: true});
+
+        var sunburstSpec = {"data": [{"type": "sunburst", "labels": ["AI Chip Demand Surge", "SYM14", "Consumer Pullback", "SYM02", "SYM39", "SYM18"], "parents": ["", "AI Chip Demand Surge", "", "Consumer Pullback", "Consumer Pullback", "Consumer Pullback"], "values": [1, 1, 3, 1, 1, 1], "marker": {"colors": ["#22c55e", "#22c55e", "#ef4444", "#ef4444", "#ef4444", "#ef4444"]}, "branchvalues": "total"}], "layout": {"title": {"text": "LLM-Identified Themes", "font": {"size": 18}}, "template": "plotly_dark", "paper_bgcolor": "#111", "height": 500, "margin": {"t": 50, "b": 20, "l": 20, "r": 20}}};
+        if (sunburstSpec) {
+            Plotly.newPlot('sunburst-chart', sunburstSpec.data, sunburstSpec.layout, {responsive: true});
+        } else {
+            document.getElementById('sunburst-chart').innerHTML = '<p style="padding:2rem;color:#888;">No theme data available.</p>';
+        }
+    </script>
+</body>
+</html>
