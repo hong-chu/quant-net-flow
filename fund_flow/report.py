@@ -25,24 +25,24 @@ def _generate_anomaly_scatter(zscore_df: pd.DataFrame, profiles: pd.DataFrame) -
 
     quadrants = {
         "Accumulation": {
-            "filter": (merged["net_flow_pct"] > 0) & (merged["zscore"] > 0),
+            "filter": (merged["net_flow_pct"] > 0.5) & (merged["zscore"] > 0),
             "color": "#34d399",
-            "desc": "Positive flow + rising momentum",
+            "desc": "Net buying + rising momentum",
         },
         "Selling Dries Up": {
-            "filter": (merged["net_flow_pct"] <= 0) & (merged["zscore"] > 0),
+            "filter": (merged["net_flow_pct"] <= 0.5) & (merged["zscore"] > 0),
             "color": "#a78bfa",
-            "desc": "Negative flow but pressure easing",
+            "desc": "Net selling but pressure easing",
         },
         "Distribution": {
-            "filter": (merged["net_flow_pct"] <= 0) & (merged["zscore"] <= 0),
+            "filter": (merged["net_flow_pct"] <= 0.5) & (merged["zscore"] <= 0),
             "color": "#f87171",
-            "desc": "Negative flow + worsening momentum",
+            "desc": "Net selling + worsening momentum",
         },
         "Profit-Taking": {
-            "filter": (merged["net_flow_pct"] > 0) & (merged["zscore"] <= 0),
+            "filter": (merged["net_flow_pct"] > 0.5) & (merged["zscore"] <= 0),
             "color": "#fbbf24",
-            "desc": "Positive flow but momentum fading",
+            "desc": "Net buying but momentum fading",
         },
     }
 
@@ -57,7 +57,7 @@ def _generate_anomaly_scatter(zscore_df: pd.DataFrame, profiles: pd.DataFrame) -
             "text": [r["symbol"] if abs(r["zscore"]) > 2 else ""
                      for _, r in subset.iterrows()],
             "customdata": [
-                f"{r['symbol']} ({r['name']})<br>Sector: {r['sector']}<br>Z: {r['zscore']:.2f}<br>Quadrant: {qname}"
+                f"{r['symbol']} ({r['name']})<br>Sector: {r['sector']}<br>Flow Ratio: {r['net_flow_pct']:.1%}<br>Z: {r['zscore']:.2f}<br>Quadrant: {qname}"
                 for _, r in subset.iterrows()
             ],
             "mode": "markers+text",
@@ -65,7 +65,7 @@ def _generate_anomaly_scatter(zscore_df: pd.DataFrame, profiles: pd.DataFrame) -
             "textfont": {"size": 10, "family": "Inter, sans-serif", "color": qdef["color"]},
             "marker": {
                 "color": qdef["color"],
-                "size": 11,
+                "size": 7,
                 "opacity": 0.8,
                 "line": {"width": 1, "color": "rgba(255,255,255,0.12)"},
             },
@@ -76,15 +76,15 @@ def _generate_anomaly_scatter(zscore_df: pd.DataFrame, profiles: pd.DataFrame) -
     layout = {
         "title": None,
         "xaxis": {
-            "title": {"text": "Net Flow % (normalized)", "font": {"size": 12, "family": "Inter, sans-serif", "color": "#94a3b8"}},
-            "zeroline": True,
-            "zerolinecolor": "rgba(148,163,184,0.35)",
-            "zerolinewidth": 1.5,
+            "title": {"text": "Net Flow Ratio  ← Selling | Buying →", "font": {"size": 12, "family": "Inter, sans-serif", "color": "#94a3b8"}},
             "gridcolor": "rgba(148,163,184,0.06)",
             "tickfont": {"family": "JetBrains Mono, SF Mono, monospace", "size": 10, "color": "#64748b"},
+            "tickvals": [0, 0.2, 0.4, 0.6, 0.8, 1.0],
+            "ticktext": ["0%", "20%", "40%", "60%", "80%", "100%"],
+            "range": [0, 1.06],
         },
         "yaxis": {
-            "title": {"text": "Z-Score", "font": {"size": 12, "family": "Inter, sans-serif", "color": "#94a3b8"}},
+            "title": {"text": "Z-Score  ← Decelerating | Accelerating →", "font": {"size": 12, "family": "Inter, sans-serif", "color": "#94a3b8"}},
             "zeroline": True,
             "zerolinecolor": "rgba(148,163,184,0.35)",
             "zerolinewidth": 1.5,
@@ -96,6 +96,8 @@ def _generate_anomaly_scatter(zscore_df: pd.DataFrame, profiles: pd.DataFrame) -
              "xref": "paper", "line": {"dash": "dash", "color": "rgba(148,163,184,0.25)", "width": 1}},
             {"type": "line", "y0": -2, "y1": -2, "x0": 0, "x1": 1,
              "xref": "paper", "line": {"dash": "dash", "color": "rgba(148,163,184,0.25)", "width": 1}},
+            {"type": "line", "x0": 0.5, "x1": 0.5, "y0": 0, "y1": 1,
+             "yref": "paper", "line": {"color": "rgba(148,163,184,0.35)", "width": 1.5}},
         ],
         "annotations": [
             {"x": 0.98, "y": 0.98, "xref": "paper", "yref": "paper", "xanchor": "right", "yanchor": "top",
@@ -115,11 +117,12 @@ def _generate_anomaly_scatter(zscore_df: pd.DataFrame, profiles: pd.DataFrame) -
         "paper_bgcolor": "rgba(0,0,0,0)",
         "plot_bgcolor": "rgba(0,0,0,0)",
         "height": 600,
-        "margin": {"t": 20, "b": 56, "l": 64, "r": 32},
+        "margin": {"t": 48, "b": 56, "l": 64, "r": 24},
         "legend": {
             "font": {"family": "Inter, sans-serif", "size": 12, "color": "#cbd5e1"},
             "bgcolor": "rgba(0,0,0,0)",
-            "x": 1, "xanchor": "right", "y": 1,
+            "orientation": "h",
+            "x": 0.5, "xanchor": "center", "y": 1.06, "yanchor": "bottom",
         },
         "hoverlabel": {
             "bgcolor": "#1e293b",
@@ -169,7 +172,7 @@ def _build_sector_panel(
 
     row_height = 140 if has_stocks else 90
     total_height = n * row_height + 50
-    left_margin = 56 if has_stocks else 140
+    left_margin = 56 if has_stocks else 180
     label_frac = 0.22 if has_stocks else 0.0
 
     layout = {
@@ -235,7 +238,7 @@ def _build_sector_panel(
         else:
             mid_y = (chart_bottom + chart_top) / 2
             layout.setdefault("annotations", []).append({
-                "x": 0,
+                "x": -0.04,
                 "y": mid_y,
                 "xref": "paper",
                 "yref": "paper",
@@ -252,7 +255,7 @@ def _build_sector_panel(
 def _generate_sector_timeseries(
     flow_data: dict[str, pd.DataFrame],
     sector_map: dict[str, str],
-    tail_days: int = 30,
+    tail_days: int = 60,
 ) -> tuple[str, str]:
     """Two-column stacked panel bar charts, split across left and right."""
     rows = []
@@ -287,8 +290,9 @@ def _generate_sector_timeseries(
     left_sectors = sectors_sorted[:mid]
     right_sectors = sectors_sorted[mid:]
 
-    left_spec = _build_sector_panel(left_sectors, sector_daily, palette, palette_offset=0)
-    right_spec = _build_sector_panel(right_sectors, sector_daily, palette, palette_offset=mid)
+    sector_stocks = {s: [] for s in sectors_sorted}
+    left_spec = _build_sector_panel(left_sectors, sector_daily, palette, palette_offset=0, sector_stocks=sector_stocks)
+    right_spec = _build_sector_panel(right_sectors, sector_daily, palette, palette_offset=mid, sector_stocks=sector_stocks)
 
     return left_spec, right_spec
 
@@ -297,7 +301,7 @@ def _generate_theme_timeseries(
     cluster_result: dict,
     flow_data: dict[str, pd.DataFrame],
     anomaly_df: pd.DataFrame,
-    tail_days: int = 30,
+    tail_days: int = 60,
 ) -> tuple[str, str, str]:
     """
     Two-column stacked panel bar charts for each LLM theme, plus an HTML block
@@ -412,10 +416,15 @@ def _generate_theme_timeseries(
 
 
 def _generate_theme_sunburst(themes_df: pd.DataFrame) -> str:
-    """Sunburst chart: theme -> stocks."""
+    """Sunburst chart: theme -> stocks (excluding Uncategorized)."""
     if themes_df.empty:
         return "null"
 
+    themes_df = themes_df[themes_df["theme"] != "Uncategorized"]
+    if themes_df.empty:
+        return "null"
+
+    ids = []
     labels = []
     parents = []
     values = []
@@ -423,25 +432,32 @@ def _generate_theme_sunburst(themes_df: pd.DataFrame) -> str:
 
     themes = themes_df.groupby("theme")
     for theme_name, group in themes:
+        direction = group["direction"].iloc[0]
+        color = "#34d399" if direction == "inflow" else "#f87171" if direction == "outflow" else "#475569"
+        n_stocks = len(group)
+
+        ids.append(theme_name)
         labels.append(theme_name)
         parents.append("")
-        values.append(len(group))
-        direction = group["direction"].iloc[0]
-        colors.append("#34d399" if direction == "inflow" else "#f87171" if direction == "outflow" else "#475569")
+        values.append(n_stocks)
+        colors.append(color)
 
         for _, row in group.iterrows():
+            stock_id = f"{theme_name}|{row['symbol']}"
+            ids.append(stock_id)
             labels.append(row["symbol"])
             parents.append(theme_name)
             values.append(1)
-            colors.append("#34d399" if direction == "inflow" else "#f87171" if direction == "outflow" else "#475569")
+            colors.append(color)
 
     traces = [{
         "type": "sunburst",
+        "ids": ids,
         "labels": labels,
         "parents": parents,
         "values": values,
-        "marker": {"colors": colors},
         "branchvalues": "total",
+        "marker": {"colors": colors},
         "textfont": {"family": "Inter, sans-serif", "size": 12},
         "insidetextorientation": "radial",
     }]
@@ -450,7 +466,7 @@ def _generate_theme_sunburst(themes_df: pd.DataFrame) -> str:
         "title": None,
         "template": "plotly_dark",
         "paper_bgcolor": "rgba(0,0,0,0)",
-        "height": 480,
+        "height": 520,
         "margin": {"t": 16, "b": 16, "l": 16, "r": 16},
         "hoverlabel": {
             "bgcolor": "#1e293b",
@@ -504,6 +520,93 @@ def _anomaly_table_html(anomaly_df: pd.DataFrame) -> str:
     </table>"""
 
 
+def _top_movers_html(
+    zscore_df: pd.DataFrame,
+    profiles: pd.DataFrame,
+    cluster_result: Optional[dict],
+    per_quadrant: int = 5,
+) -> str:
+    """Top stocks per quadrant by absolute Z-score, with theme color dots."""
+    if zscore_df.empty:
+        return "<p style='color:var(--text-muted);padding:1rem;'>No data.</p>"
+
+    merged = zscore_df.merge(
+        profiles[["symbol", "name", "sector"]],
+        on="symbol",
+        how="left",
+    )
+    merged["name"] = merged["name"].fillna(merged["symbol"])
+    merged["sector"] = merged["sector"].fillna("Unknown")
+
+    theme_map = {}
+    theme_colors = {}
+    if cluster_result:
+        color_cycle = [
+            "#38bdf8", "#34d399", "#a78bfa", "#fbbf24", "#f87171",
+            "#fb923c", "#f472b6", "#22d3ee", "#a3e635", "#e879f9",
+        ]
+        for i, theme in enumerate(cluster_result.get("themes", [])):
+            c = color_cycle[i % len(color_cycle)]
+            theme_colors[theme["name"]] = c
+            for sym in theme.get("stocks", []):
+                theme_map[sym] = theme["name"]
+
+    quadrants = [
+        ("Accumulation", "Buying + accelerating", "#34d399",
+         (merged["net_flow_pct"] > 0.5) & (merged["zscore"] > 0)),
+        ("Selling Dries Up", "Selling + decelerating", "#a78bfa",
+         (merged["net_flow_pct"] <= 0.5) & (merged["zscore"] > 0)),
+        ("Distribution", "Selling + accelerating", "#f87171",
+         (merged["net_flow_pct"] <= 0.5) & (merged["zscore"] <= 0)),
+        ("Profit-Taking", "Buying + decelerating", "#fbbf24",
+         (merged["net_flow_pct"] > 0.5) & (merged["zscore"] <= 0)),
+    ]
+
+    html = ""
+    for q_name, q_desc, q_color, q_filter in quadrants:
+        subset = merged[q_filter].copy()
+        subset = subset.assign(_abs_z=subset["zscore"].abs()).nlargest(per_quadrant, "_abs_z")
+
+        rows_html = ""
+        for _, row in subset.iterrows():
+            sym = row["symbol"]
+            z = row["zscore"]
+            flow = row["net_flow_pct"]
+            theme_name = theme_map.get(sym, "")
+            dot_color = theme_colors.get(theme_name, "#475569")
+            z_color = "var(--green)" if z > 0 else "var(--red)"
+            arrow = "&#x25B2;" if z > 0 else "&#x25BC;"
+
+            rows_html += f"""
+            <div class="mover-row">
+                <span class="mover-dot" style="background:{dot_color}"></span>
+                <div class="mover-info">
+                    <span class="mover-symbol">{sym}</span>
+                    <span class="mover-name">{row['name']}</span>
+                </div>
+                <div class="mover-stats">
+                    <span class="mover-z" style="color:{z_color}">{arrow} {z:+.2f}</span>
+                    <span class="mover-flow">{flow:.0%}</span>
+                </div>
+            </div>"""
+
+        html += f"""
+        <div class="quadrant-section">
+            <div class="quadrant-header">
+                <span class="quadrant-dot" style="background:{q_color}"></span>
+                <span class="quadrant-name">{q_name}</span>
+                <span class="quadrant-desc">{q_desc}</span>
+            </div>
+            <div class="quadrant-rows">{rows_html}</div>
+        </div>"""
+
+    return f"""
+    <div class="top-movers-wrap">
+        <div class="top-movers-title">Top Movers by Quadrant</div>
+        <div class="top-movers-list">{html}</div>
+    </div>"""
+
+
 def _theme_cards_html(cluster_result: dict) -> str:
     """Generate theme cards from LLM clustering output."""
     themes = cluster_result.get("themes", [])
@@ -525,17 +628,6 @@ def _theme_cards_html(cluster_result: dict) -> str:
             <h3>{theme['name']}</h3>
             <p class="catalyst">{theme.get('catalyst', '')}</p>
             <div class="stocks-list">{stocks}</div>
-        </div>"""
-
-    uncategorized = cluster_result.get("uncategorized", [])
-    if uncategorized:
-        cards += f"""
-        <div class="theme-card">
-            <div class="theme-card-header">
-                <span class="dir-badge">&#x2753; UNCATEGORIZED</span>
-            </div>
-            <h3>Uncategorized</h3>
-            <div class="stocks-list">{', '.join(uncategorized)}</div>
         </div>"""
 
     return cards
@@ -579,6 +671,7 @@ def generate_report(
     else:
         sector_left, sector_right = "null", "null"
     sunburst_data = _generate_theme_sunburst(themes_df) if themes_df is not None else "null"
+    top_movers_html = _top_movers_html(zscore_df, profiles, cluster_result)
 
     if cluster_result and flow_data:
         theme_left, theme_right, theme_stocks_html = _generate_theme_timeseries(
@@ -1084,6 +1177,137 @@ def generate_report(
         .mini-table th, .mini-table td {{
             padding: 0.35rem 0.6rem;
         }}
+
+        /* ── Theme Map Row (sunburst + top movers) ── */
+        .theme-map-row {{
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.25rem;
+            align-items: start;
+        }}
+        @media (max-width: 900px) {{
+            .theme-map-row {{ grid-template-columns: 1fr; }}
+        }}
+
+        /* ── Top Movers ── */
+        .top-movers-wrap {{
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }}
+        .top-movers-title {{
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            padding: 0.75rem 1rem 0.5rem;
+            flex-shrink: 0;
+        }}
+        .top-movers-list {{
+            padding: 0 0.75rem;
+            overflow-y: auto;
+            flex: 1;
+            min-height: 0;
+        }}
+        .top-movers-list::-webkit-scrollbar {{
+            width: 4px;
+        }}
+        .top-movers-list::-webkit-scrollbar-track {{
+            background: transparent;
+        }}
+        .top-movers-list::-webkit-scrollbar-thumb {{
+            background: var(--border-default);
+            border-radius: 2px;
+        }}
+        .mover-row {{
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.3rem 0.5rem;
+            border-bottom: 1px solid var(--border-subtle);
+            transition: background 0.1s ease;
+        }}
+        .mover-row:last-child {{
+            border-bottom: none;
+        }}
+        .mover-row:hover {{
+            background: var(--bg-hover);
+            border-radius: var(--radius-sm);
+        }}
+        .mover-dot {{
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }}
+        .mover-info {{
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+        }}
+        .mover-symbol {{
+            font-family: var(--font-mono);
+            font-weight: 600;
+            font-size: 0.82rem;
+            color: var(--text-primary);
+        }}
+        .mover-name {{
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }}
+        .mover-stats {{
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            flex-shrink: 0;
+        }}
+        .mover-z {{
+            font-family: var(--font-mono);
+            font-weight: 600;
+            font-size: 0.82rem;
+        }}
+        .mover-flow {{
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            color: var(--text-muted);
+        }}
+        .quadrant-section {{
+            margin-bottom: 0.15rem;
+        }}
+        .quadrant-rows {{
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0 0.5rem;
+        }}
+        .quadrant-header {{
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.4rem 0.5rem 0.15rem;
+            border-bottom: 1px solid var(--border-default);
+            position: sticky;
+            top: 0;
+            background: var(--bg-surface);
+            z-index: 1;
+        }}
+        .quadrant-dot {{
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }}
+        .quadrant-name {{
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }}
+        .quadrant-desc {{
+            font-size: 0.65rem;
+            color: var(--text-muted);
+        }}
     </style>
 </head>
 <body>
@@ -1143,11 +1367,16 @@ def generate_report(
             </div>
         </div>
 
-        <!-- Theme Sunburst -->
+        <!-- Theme Map: Sunburst + Top Movers -->
         <div class="section-title animate-in delay-4">Theme Map</div>
-        <div class="chart-container animate-in delay-4" style="max-width: 640px;">
-            <div class="chart-label">LLM-Identified Themes</div>
-            <div id="sunburst-chart"></div>
+        <div class="theme-map-row animate-in delay-4">
+            <div class="chart-container" id="sunburst-container">
+                <div class="chart-label">LLM-Identified Themes</div>
+                <div id="sunburst-chart"></div>
+            </div>
+            <div class="chart-container" id="movers-container">
+                {top_movers_html}
+            </div>
         </div>
 
         <!-- Anomaly Table -->
@@ -1228,6 +1457,16 @@ def generate_report(
         }} else {{
             document.getElementById('sunburst-chart').innerHTML = '<p style="padding:2rem;color:var(--text-muted);font-family:var(--font-body);font-size:0.85rem;">No theme data available.</p>';
         }}
+
+        /* ── Sync Top Movers height to Sunburst ── */
+        (function() {{
+            var src = document.getElementById('sunburst-container');
+            var dst = document.getElementById('movers-container');
+            if (src && dst) {{
+                var h = src.offsetHeight + 'px';
+                dst.style.height = h;
+            }}
+        }})();
 
         /* ── Table Sorting ── */
         (function() {{
