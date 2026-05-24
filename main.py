@@ -24,6 +24,9 @@ import argparse
 import logging
 import os
 import sys
+from pathlib import Path
+
+import pandas as pd
 
 from fund_flow.config import PipelineConfig, SP500_SECTORS
 from fund_flow.data import fetch_ohlcv, fetch_profiles, get_all_symbols
@@ -55,8 +58,39 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--llm-model", default="claude-haiku-4-5-20251001", help="Anthropic model for clustering")
     p.add_argument("--output", default="fund_flow_report.html", help="Output HTML file path")
     p.add_argument("--cache-dir", default=None, help="Directory to cache fetched data")
+    p.add_argument("--holdings", type=str, default=None, help="Comma-separated list of holdings (e.g. AAPL,GOOG,MSFT)")
+    p.add_argument("--holdings-file", type=str, default=None, help="CSV file with a 'symbol' column of holdings")
     p.add_argument("-v", "--verbose", action="store_true", help="Debug logging")
     return p.parse_args()
+
+
+def _load_holdings(args) -> set[str]:
+    """Load holdings from CLI args and/or CSV file."""
+    import pandas as pd
+    holdings = set()
+    if args.holdings:
+        for s in args.holdings.split(","):
+            s = s.strip().upper()
+            if s:
+                holdings.add(s)
+    if args.holdings_file:
+        path = Path(args.holdings_file)
+        if not path.exists():
+            logger.error(f"Holdings file not found: {path}")
+            sys.exit(1)
+        df = pd.read_csv(path)
+        # Case-insensitive column lookup
+        col = None
+        for c in df.columns:
+            if c.strip().lower() == "symbol":
+                col = c
+                break
+        if col is None:
+            logger.error(f"Holdings CSV must have a 'symbol' column. Found: {list(df.columns)}")
+            sys.exit(1)
+        for sym in df[col].dropna():
+            holdings.add(str(sym).strip().upper())
+    return holdings
 
 
 def main():
@@ -85,12 +119,24 @@ def main():
                 logger.error(f"No matching sectors. Available: {list(universe.keys())}")
                 sys.exit(1)
 
+    # --- Load holdings ---
+    holdings = _load_holdings(args)
+    if holdings:
+        logger.info(f"Portfolio: {len(holdings)} holdings loaded")
+        # Inject holdings into universe so they're always scanned
+        all_universe_syms = {s for syms in universe.values() for s in syms}
+        missing = holdings - all_universe_syms
+        if missing:
+            universe.setdefault("Portfolio", []).extend(sorted(missing))
+            logger.info(f"  Added {len(missing)} holdings not in top {args.top}: {', '.join(sorted(missing))}")
+
     api_key = os.environ.get("ANTHROPIC_API_KEY")
     if not args.no_llm and not api_key:
         logger.info("No ANTHROPIC_API_KEY — will use claude CLI for clustering.")
 
     config = PipelineConfig(
         universe=universe,
+        holdings=holdings,
         lookback_days=args.lookback,
         provider=args.provider,
         flow_window=args.flow_window,
@@ -138,23 +184,43 @@ def main():
     profile_symbols = list(set(
         anomalies["symbol"].tolist() +
         flow_summary.head(20)["symbol"].tolist() +
-        flow_summary.tail(20)["symbol"].tolist()
+        flow_summary.tail(20)["symbol"].tolist() +
+        list(config.holdings)
     ))
     profiles = fetch_profiles(profile_symbols, config)
 
     anomaly_detail = anomaly_summary(anomalies, profiles)
 
+    # Build clustering input: anomalies + non-anomalous holdings
+    cluster_input = anomaly_detail
+    if config.holdings and not zscore_df.empty:
+        existing_syms = set(anomaly_detail["symbol"].tolist()) if not anomaly_detail.empty else set()
+        missing_holdings = config.holdings - existing_syms
+        if missing_holdings:
+            import numpy as np
+            holdings_rows = zscore_df[zscore_df["symbol"].isin(missing_holdings)].copy()
+            if not holdings_rows.empty:
+                holdings_rows["direction"] = np.where(
+                    holdings_rows["zscore"] > 0, "inflow_surge", "outflow_surge"
+                )
+                holdings_rows["score"] = holdings_rows["net_flow_pct"] * holdings_rows["zscore"]
+                holdings_detail = anomaly_summary(holdings_rows, profiles)
+                cluster_input = pd.concat([anomaly_detail, holdings_detail], ignore_index=True)
+                cluster_input = cluster_input.sort_values("score", ascending=False).reset_index(drop=True)
+                logger.info(f"  Added {len(holdings_rows)} portfolio stocks to clustering input")
+
     cluster_result = None
     themes_df = None
 
-    if not args.no_llm and not anomaly_detail.empty:
+    if not args.no_llm and not cluster_input.empty:
         logger.info("Step 5/5: LLM clustering anomalies...")
         cluster_result = cluster_anomalies(
-            anomaly_detail,
+            cluster_input,
             api_key=config.anthropic_api_key,
             model=config.llm_model,
             flow_window=config.flow_window,
             max_clusters=config.max_clusters,
+            holdings=config.holdings,
         )
         themes_df = themes_to_dataframe(cluster_result)
         n_themes = len(cluster_result.get("themes", []))
@@ -190,6 +256,7 @@ def main():
         output_path=config.report_filename,
         flow_data=flow_data,
         sector_map=sector_map,
+        holdings=config.holdings,
     )
 
     logger.info(f"Report saved to: {report_path}")

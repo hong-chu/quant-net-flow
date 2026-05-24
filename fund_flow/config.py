@@ -80,6 +80,9 @@ class PipelineConfig:
     llm_model: str = "claude-haiku-4-5-20251001"
     max_clusters: int = 8            # max themes the LLM should identify
 
+    # Portfolio
+    holdings: set[str] = field(default_factory=set)
+
     # Output
     output_dir: str = "."
     report_filename: str = "fund_flow_report.html"

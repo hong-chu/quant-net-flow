@@ -13,20 +13,23 @@ def calc_flow_zscore(
     window: int = 20,
 ) -> pd.DataFrame:
     """
-    For each stock, compute a Z-score on the latest net_flow_pct
+    For each stock, compute a Z-score on the latest net_flow_ratio
     relative to its own rolling history.
+
+    net_flow_ratio = positive_flow / (positive_flow + negative_flow), bounded [0, 1].
+    Centered at 0.5 (neutral). >0.5 = net buying, <0.5 = net selling.
 
     Returns DataFrame: symbol, net_flow_pct, flow_mean, flow_std, zscore, date
     """
     rows = []
 
     for symbol, df in flow_data.items():
-        series = df["net_flow_pct"].dropna()
+        series = df["net_flow_ratio"].dropna()
         if len(series) < window:
             continue
 
         recent = series.iloc[-1]
-        history = series.iloc[-(window + 1) : -1]  # exclude current for unbiased z
+        history = series.iloc[-(window + 1) : -1]
 
         if history.std() == 0:
             continue
@@ -87,4 +90,5 @@ def anomaly_summary(
         merged[col] = merged[col].fillna("Unknown")
     merged["description"] = merged["description"].fillna("")
 
-    return merged.sort_values("zscore", key=abs, ascending=False).reset_index(drop=True)
+    merged["score"] = merged["net_flow_pct"] * merged["zscore"]
+    return merged.sort_values("score", ascending=False).reset_index(drop=True)
