@@ -34,7 +34,17 @@
       "Bash(gh repo *)",
       "Bash(git checkout *)",
       "Bash(python main.py --sp500 --lookback 30)",
-      "Bash(python main.py --top 1000 --lookback 80)"
+      "Bash(python main.py --top 1000 --lookback 80)",
+      "Bash(python main.py --top 1000 --lookback 80 --holdings \"GOOG,NVDA,AMZN,GFS,ORCL,CRCL,SIMO,AMBA,VSG,MRVL,NVT,QCOM,MSFT,RKLB,TSLA,CGNX,ARM,BE,GEV,SYNA,AVAV\")",
+      "Bash(python3 main.py --top 1000 --lookback 80 --holdings \"GOOG,NVDA,AMZN,GFS,ORCL,CRCL,SIMO,AMBA,VSG,MRVL,NVT,QCOM,MSFT,RKLB,TSLA,CGNX,ARM,BE,GEV,SYNA,AVAV\")",
+      "Bash(conda run *)",
+      "Bash(pip --version)",
+      "Bash(pip3 --version)",
+      "Bash(bash -lc \"which python\")",
+      "Bash(zsh -lc \"which python\")",
+      "Bash(/opt/anaconda3/bin/python main.py --top 1000 --lookback 80 --holdings \"GOOG,NVDA,AMZN,GFS,ORCL,CRCL,SIMO,AMBA,VSG,MRVL,NVT,QCOM,MSFT,RKLB,TSLA,CGNX,ARM,BE,GEV,SYNA,AVAV\")",
+      "Bash(/opt/anaconda3/bin/python main.py --top 1000 --lookback 80 --holdings \"GOOG,NVDA,AMZN,GFS,ORCL,CRCL,SIMO,AMBA,VSG,MRVL,NVT,QCOM,MSFT,RKLB,TSLA,CGNX,ARM,BE,GEV,SYNA,AVAV\" -v)",
+      "Bash(claude -p --help)"
     ]
   }
 }

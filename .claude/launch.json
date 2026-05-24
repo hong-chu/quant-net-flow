@@ -3,7 +3,7 @@
   "configurations": [
     {
       "name": "report-preview",
-      "runtimeExecutable": "python",
+      "runtimeExecutable": "/opt/anaconda3/bin/python",
       "runtimeArgs": ["-m", "http.server", "8765"],
       "port": 8765
     }

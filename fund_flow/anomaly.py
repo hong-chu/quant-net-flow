@@ -90,4 +90,5 @@ def anomaly_summary(
         merged[col] = merged[col].fillna("Unknown")
     merged["description"] = merged["description"].fillna("")
 
-    return merged.sort_values("zscore", key=abs, ascending=False).reset_index(drop=True)
+    merged["score"] = merged["net_flow_pct"] * merged["zscore"]
+    return merged.sort_values("score", ascending=False).reset_index(drop=True)

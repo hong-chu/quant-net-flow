@@ -150,9 +150,11 @@ def fetch_profiles(
                     "symbol": sym,
                     "name": row.get("name", sym),
                     "sector": row.get("sector", sector_map.get(sym, "Unknown")),
-                    "industry": row.get("industry", "Unknown"),
+                    "industry": row.get("industry",
+                                  row.get("industry_category", "Unknown")),
                     "description": row.get("long_business_summary",
-                                  row.get("description", "")),
+                                  row.get("long_description",
+                                  row.get("description", ""))),
                 })
             else:
                 rows.append(_fallback_profile(sym, sector_map))
