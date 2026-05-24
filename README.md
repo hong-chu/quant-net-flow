@@ -1,78 +1,100 @@
 # Quant Net Flow
 
-**Bottom-up fund flow anomaly detection + LLM theme clustering.**
+**Find where the money is moving — before the headlines explain why.**
 
-Part of the [Investment Insights Toolkit](#roadmap) — a growing collection of quantitative tools for systematic investment research.
-
----
-
-## What It Does
-
-Quant Net Flow scans a broad universe of US equities for abnormal money flow, then uses an LLM to identify what theme connects the flagged names.
-
-Traditional fund flow analysis is top-down: pick a sector, then look at the stocks. This tool flips it — let the data surface the pattern, then let the LLM name it.
-
-### Pipeline
-
-```
-Universe (top N stocks)
-  → Fetch OHLCV data
-  → Calculate money flow (TP-based direction × volume)
-  → Compute rolling Z-scores on net flow ratio
-  → Flag anomalies (|Z| > threshold)
-  → LLM clusters anomalies into investment themes
-  → Generate interactive HTML report
-```
-
-### Key Concepts
-
-| Metric | Definition |
-|--------|-----------|
-| **Typical Price (TP)** | (High + Low + Close) / 3 |
-| **Flow Direction** | If TP rises vs. prior bar → volume is "inflow"; otherwise "outflow" |
-| **Net Flow Ratio** | positive_flow / (positive + negative), bounded [0, 1], 0.5 = neutral |
-| **Z-Score** | (current_ratio − rolling_mean) / rolling_std — measures acceleration |
-| **Composite Score** | flow_ratio × zscore — combines level and momentum |
-
-### Four Quadrants
-
-Stocks are classified into four quadrants based on flow direction and momentum:
-
-| Quadrant | Flow | Z-Score | Meaning |
-|----------|------|---------|---------|
-| **Accumulation** | Net buying (>50%) | Accelerating (+Z) | Strong institutional buying |
-| **Selling Dries Up** | Net selling (<50%) | Decelerating (−Z) | Selling pressure fading |
-| **Distribution** | Net selling (<50%) | Accelerating (−Z) | Active institutional selling |
-| **Profit-Taking** | Net buying (>50%) | Decelerating (+Z) | Buying momentum fading |
+Part of the [Investment Insights Toolkit](#roadmap) — a growing suite of tools for smarter investment research.
 
 ---
 
-## Report Preview
+## The Idea
 
-The tool generates a self-contained interactive HTML report with:
+Every day, billions of dollars flow in and out of stocks. Most of this movement happens quietly — no news, no headlines. But when many stocks in a related group suddenly see unusual buying or selling at the same time, something is going on.
 
-- **Dashboard header** with key statistics (universe size, anomaly count, inflow/outflow split)
-- **Portfolio section** with holdings summary cards and detailed table (when `--holdings` is used)
-- **Fund Flow Anomaly Scatter** — all stocks plotted by flow ratio vs. Z-score, colored by quadrant
-- **Sector flow bar charts** — net flow by sector
-- **LLM-Identified Themes** — interactive sunburst chart showing how anomalous stocks cluster into investment themes
-- **Top Movers by Quadrant** — compact two-column layout of the strongest movers in each quadrant
-- **Flagged Anomalies Table** — sortable table with LLM-generated keyword descriptions, industry, Z-score, flow ratio, and composite score
-- **Theme Detail Cards** — each theme with its catalyst hypothesis and member stocks
+**Quant Net Flow** detects these patterns automatically. It scans 1,000+ US stocks, flags the ones with abnormal money flow, and then asks an AI: *"What story connects these stocks?"*
 
-> See [`example_report.html`](example_report.html) for a full sample report.
+Traditional analysis is top-down: start with a thesis, then check the data. This tool flips it — **let the data surface the pattern first**, then figure out why.
+
+### What You Get
+
+A single interactive HTML report that shows you:
+- Which stocks have unusual buying or selling pressure right now
+- What investment themes the AI thinks are driving the flow
+- How your portfolio holdings fit into the bigger picture
+
+---
+
+## Report Walkthrough
+
+### Dashboard Overview
+
+At a glance: how many stocks were scanned, how many have unusual activity, and the split between buying surges vs. selling surges.
+
+![Dashboard header with key statistics](docs/screenshots/header-stats.png)
+
+If you provide your holdings, a portfolio summary shows how your stocks are positioned — how many are in accumulation, distribution, etc.
+
+### Your Portfolio at a Glance
+
+![Portfolio section with holdings table](docs/screenshots/portfolio-section.png)
+
+Each of your holdings is tagged with a **quadrant** — think of it as a quick health check:
+
+| Quadrant | What It Means | Good or Bad? |
+|----------|--------------|--------------|
+| **Accumulation** | Money is flowing in and accelerating | Bullish signal |
+| **Selling Dries Up** | Selling pressure is fading | Potentially turning around |
+| **Distribution** | Money is flowing out and accelerating | Bearish signal |
+| **Profit-Taking** | Buying is slowing down | Momentum fading |
+
+### The Scatter Chart — Every Stock at Once
+
+This is the big picture. Every dot is a stock. The position tells you two things:
+- **Left-right**: Is money flowing in (right) or out (left)?
+- **Up-down**: Is the flow accelerating (up) or decelerating (down)?
+
+Your portfolio holdings appear as star markers so you can spot them instantly.
+
+![Fund Flow Anomaly Scatter chart](docs/screenshots/scatter-chart.png)
+
+### Sector Flow Over Time
+
+How has money been moving through each sector over the past weeks? Green bars = net buying days, red bars = net selling days.
+
+![Sector flow bar charts](docs/screenshots/sector-flow.png)
+
+### AI-Identified Themes + Top Movers
+
+This is the novel part. The AI looks at all the flagged stocks and identifies what story connects them — not vague labels like "Technology," but specific catalysts like "Defensive Rotation into Utilities & Power Grid" or "AI Megacap Profit-Taking."
+
+The sunburst chart (left) shows how stocks cluster into themes. The Top Movers panel (right) lists the strongest movers in each quadrant.
+
+![LLM theme map and top movers panel](docs/screenshots/themes-movers.png)
+
+### Flagged Anomalies — The Full List
+
+Every stock with statistically unusual fund flow, sorted by a composite score. Includes AI-generated keyword descriptions so you can quickly scan what each company does.
+
+![Flagged anomalies table with descriptions](docs/screenshots/anomaly-table.png)
+
+### Theme Deep Dives
+
+Each theme gets a card with the AI's one-sentence hypothesis about what's driving the flow, plus the list of stocks involved.
+
+![Theme detail cards](docs/screenshots/theme-cards.png)
+
+> Download [`example_report.html`](example_report.html) and open it in your browser to explore the full interactive report.
 
 ---
 
 ## Quick Start
 
-### Prerequisites
+### Install
 
 ```bash
 pip install pandas numpy openbb yfinance anthropic
 ```
 
-### Basic Usage
+### Run
 
 ```bash
 # Scan top 2000 US stocks (default)
@@ -81,34 +103,79 @@ python main.py
 # Faster: top 500 only
 python main.py --top 500
 
-# Use hardcoded S&P 500 subset (no screener needed)
-python main.py --sp500
-
-# Filter to specific sectors
-python main.py --sectors Technology Energy
-
-# With your portfolio holdings highlighted
+# Highlight your portfolio
 python main.py --holdings "AAPL,GOOG,NVDA,TSLA,MSFT"
 
-# Holdings from a CSV file (must have a 'symbol' column)
+# Holdings from a CSV file (needs a 'symbol' column)
 python main.py --holdings-file my_portfolio.csv
 
-# Skip LLM clustering (no API key needed)
+# Skip AI clustering (runs without any API key)
 python main.py --no-llm
 
-# Full example with portfolio
+# Full example
 python main.py --top 1000 --lookback 80 --holdings "GOOG,NVDA,AMZN,MSFT,TSLA"
 ```
 
-### Environment Variables
+The report is saved as `fund_flow_report.html` — just open it in your browser.
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `ANTHROPIC_API_KEY` | No | For LLM clustering via API. If not set, falls back to `claude` CLI. Use `--no-llm` to skip entirely. |
+### AI Clustering
+
+The theme clustering uses Claude (Anthropic's AI). You have two options:
+- **Claude CLI** (default): If you have the `claude` CLI installed, it just works — no API key needed.
+- **Anthropic API**: Set `ANTHROPIC_API_KEY` environment variable for faster, more reliable clustering.
+- **Skip it**: Use `--no-llm` to generate the report without AI themes.
 
 ---
 
-## CLI Options
+## How It Works (The Technical Bits)
+
+<details>
+<summary>Click to expand the methodology</summary>
+
+### Money Flow Calculation
+
+For each stock, we compute a **Typical Price** (average of high, low, close). If TP rises from the previous bar, that bar's volume is classified as "inflow" (buying). If TP falls, it's "outflow" (selling).
+
+The **Net Flow Ratio** = inflow / (inflow + outflow), bounded between 0 and 1:
+- **0.5** = perfectly balanced (equal buying and selling)
+- **> 0.5** = net buying pressure
+- **< 0.5** = net selling pressure
+
+### Anomaly Detection via Z-Scores
+
+A Z-score measures how unusual today's flow ratio is compared to the stock's own recent history:
+
+```
+Z = (today's flow ratio - average of last 14 days) / standard deviation
+```
+
+A Z-score of +2.5 means today's buying pressure is 2.5 standard deviations above this stock's normal level — that's statistically unusual. We flag anything above |2.0| as an anomaly.
+
+### Composite Score
+
+To rank anomalies by significance, we multiply flow ratio by Z-score. This surfaces stocks that have both strong directional flow AND unusual acceleration — the most actionable signals.
+
+### LLM Theme Clustering
+
+Flagged stocks are sent to Claude with their company descriptions, sectors, and flow data. The model is prompted to identify specific market catalysts (not generic sector labels) and runs at temperature=0 for stable, reproducible results.
+
+### Four-Quadrant Classification
+
+| Quadrant | Flow Ratio | Z-Score | Interpretation |
+|----------|-----------|---------|----------------|
+| Accumulation | > 50% (buying) | Positive (accelerating) | Strong institutional buying |
+| Selling Dries Up | < 50% (selling) | Negative (decelerating) | Selling pressure fading |
+| Distribution | < 50% (selling) | Positive (accelerating) | Active institutional selling |
+| Profit-Taking | > 50% (buying) | Negative (decelerating) | Buying momentum fading |
+
+</details>
+
+---
+
+## CLI Reference
+
+<details>
+<summary>All command-line options</summary>
 
 ```
 python main.py [OPTIONS]
@@ -141,6 +208,8 @@ Output:
   -v, --verbose        Debug logging
 ```
 
+</details>
+
 ---
 
 ## Project Structure
@@ -149,65 +218,32 @@ Output:
 quant-net-flow/
 ├── main.py                 # CLI entry point & pipeline orchestration
 ├── fund_flow/
-│   ├── config.py           # PipelineConfig dataclass & S&P 500 universe
+│   ├── config.py           # Configuration & default stock universe
 │   ├── universe.py         # Dynamic universe building via screener
-│   ├── data.py             # OHLCV fetching & company profiles
-│   ├── flow.py             # Money flow calculation (TP-based)
-│   ├── anomaly.py          # Z-score computation & anomaly flagging
-│   ├── cluster.py          # LLM theme clustering (API + CLI modes)
+│   ├── data.py             # Market data fetching & company profiles
+│   ├── flow.py             # Money flow calculation
+│   ├── anomaly.py          # Z-score anomaly detection
+│   ├── cluster.py          # AI theme clustering (API + CLI modes)
 │   └── report.py           # Interactive HTML report generation
-├── example_report.html     # Sample output for reference
+├── example_report.html     # Sample output report
 └── README.md
 ```
 
 ---
 
-## How It Works
-
-### 1. Universe Construction
-Fetches the top N US stocks by market cap using a screener, then maps each to its sector. If `--holdings` is provided, portfolio stocks are injected into the universe so they're always scanned.
-
-### 2. Money Flow Calculation
-For each stock, calculates a rolling net flow ratio based on typical price direction and volume. This gives a [0, 1] measure of buying vs. selling pressure.
-
-### 3. Anomaly Detection
-Computes a Z-score on each stock's latest flow ratio against its own rolling history. Stocks with |Z| > threshold are flagged as anomalies — they're experiencing statistically unusual fund flow.
-
-### 4. LLM Theme Clustering
-The anomalous stocks (plus portfolio holdings) are sent to Claude with their company descriptions, sectors, and flow data. The LLM identifies connecting themes — not generic labels like "Technology", but specific catalysts like "AI inference chip demand" or "GLP-1 supply chain expansion."
-
-### 5. Report Generation
-Everything is rendered into a single self-contained HTML file with interactive Plotly charts, sortable tables, and a clean dashboard layout. No external dependencies — just open the file in a browser.
-
----
-
-## Portfolio Mode
-
-When you pass `--holdings`, the report adds:
-
-- **Portfolio summary cards** showing how many of your holdings are in each quadrant
-- **Star markers** on the scatter chart for your stocks
-- **Highlighted rows** in the anomaly table
-- **Priority inclusion** in LLM clustering — the LLM is prompted to connect your holdings to the broader flow themes
-- **Color-coded names** in the Top Movers panel (green for favorable quadrants, red for unfavorable)
-
-This helps answer: *"How do my holdings relate to the broader market flow patterns?"*
-
----
-
 ## Roadmap
 
-Quant Net Flow is the first tool in a planned **Investment Insights Toolkit** — a suite of quantitative analysis tools that can be used independently or combined:
+Quant Net Flow is the first tool in a planned **Investment Insights Toolkit** — a suite of analysis tools that work independently or together:
 
-| Tool | Status | Description |
+| Tool | Status | What It Does |
 |------|--------|-------------|
-| **Quant Net Flow** | v0.1.0 | Fund flow anomaly detection + LLM theme clustering |
-| Earnings Signal | Planned | Post-earnings drift & revision momentum scanner |
-| Options Flow | Planned | Unusual options activity detection |
-| Macro Regime | Planned | Macro regime classification & sector rotation signals |
-| Portfolio Lens | Planned | Multi-tool integration dashboard |
+| **Quant Net Flow** | v0.1.0 | Detect unusual money flow patterns and cluster them into themes |
+| Earnings Signal | Planned | Scan for post-earnings price drift and analyst revision momentum |
+| Options Flow | Planned | Detect unusual options activity (large bets, skew shifts) |
+| Macro Regime | Planned | Classify the macro environment and suggest sector rotations |
+| Portfolio Lens | Planned | Unified dashboard combining signals from all tools |
 
-The long-term vision: each tool generates structured output that can feed into a unified dashboard, enabling systematic investment research from multiple angles.
+The long-term vision: each tool produces structured output that feeds into a unified dashboard — systematic investment research from multiple angles, all in one place.
 
 ---
 
